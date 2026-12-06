@@ -591,3 +591,78 @@ dotnet run --project src/Cli/Cli.csproj -f net8.0 -- import
 Автоматична перевірка опційного перевизначення додана до `scripts/lab09-check.ps1` (підкрок **3b**). У `tests/Core.Tests/Lab09Tests.cs` є додатковий тест повного експорту п'яти записів і автоматичного створення відсутнього каталогу.
 
 Докладна матриця вимог: [`docs/lab09-all-tasks-checklist.md`](docs/lab09-all-tasks-checklist.md).
+
+<!-- LAB10-START -->
+## Лабораторна №10 — Minimal API, CRUD, OpenAPI, Scalar (IoT-сенсори)
+
+Лабораторна №10 за методичкою (2 тижні) реалізована для **наявного домену IoT-сенсорів**, тому маршрути `/api/sensors`, а не `/api/products` із прикладу для складу. `src/Api` посилається на чинний `src/Core`, старий `src/Cli` залишається працездатним.
+
+### Середовище і запуск (Windows PowerShell)
+
+Потрібні .NET SDK **10** (Api і Api.Tests) та .NET SDK **8** (збережені старі тести Core). З кореня CrossApp:
+
+```powershell
+dotnet --list-sdks
+dotnet restore CrossApp.slnx
+dotnet build CrossApp.slnx
+dotnet test tests/Core.Tests/Core.Tests.csproj -f net8.0
+dotnet test tests/Api.Tests/Api.Tests.csproj -f net10.0
+$env:ASPNETCORE_ENVIRONMENT = 'Development'
+dotnet run --project src/Api/Api.csproj --launch-profile http
+```
+
+API: `http://localhost:5080`. Development UI: **http://localhost:5080/scalar/v1**; OpenAPI JSON: `http://localhost:5080/openapi/v1.json`. Порт в `src/Api/Properties/launchSettings.json`. Для Production документація й Scalar вимкнені. Сховище за замовчуванням **у пам'яті**, тому дані існують до перезапуску API; файловий `FileSensorStore` із лабораторної №9 не змінювався.
+
+### API-контракт
+
+| HTTP | Маршрут | Тіло | Успіх | Помилки |
+|---|---|---|---|---|
+| GET | `/api/sensors?page=1&pageSize=20&search=...` | немає | 200 `{items,total}` | 400 |
+| GET | `/api/sensors/{id}` | немає | 200 `SensorDto` | 404 |
+| POST | `/api/sensors` | `SaveSensorRequest` | 201 `SensorDto` + Location | 400,409 |
+| PUT | `/api/sensors/{id}` | `SaveSensorRequest` | 200 `SensorDto` | 400,404,409 |
+| DELETE | `/api/sensors/{id}` | немає | 204 | 404 |
+
+У `SaveSensorRequest`: `controllerId` (обов'язковий, до 80 символів), `model` (обов'язковий, до 100 символів), `pingIntervalMs` (ціле 1..86400000), `location` (до 200 символів), `status` (`New`, `Active`, `Maintenance`, `Broken`; за замовчуванням `New`). Для статусу, відмінного від `New`, обов'язкова `location`. У `SensorDto` додатково `id`. JSON-відповіді використовують camelCase і рядкові значення `status`.
+
+### Демонстрація curl.exe (в іншому PowerShell-терміналі)
+
+```powershell
+# Не редагуй JSON вручну в команді: приклад уже лежить у файлі.
+curl.exe -i -X POST http://localhost:5080/api/sensors -H "Content-Type: application/json" --data-binary "@src/Api/Examples/create-sensor.json"
+
+# Скопіюй id або шлях Location із відповіді POST і підстав у команди нижче.
+curl.exe -i http://localhost:5080/api/sensors
+curl.exe -i "http://localhost:5080/api/sensors?page=1&pageSize=20&search=DHT22"
+curl.exe -i http://localhost:5080/api/sensors/S-PASTE_ID
+curl.exe -i -X DELETE http://localhost:5080/api/sensors/S-PASTE_ID
+# Після DELETE знову GET на той самий id => 404.
+```
+
+Для PUT і некоректних запитів відкрий `src/Api/Api.http` у редакторі з REST Client або виконай запити через Scalar.
+
+### Додаткові завдання
+
+1. **Пагінація та пошук**: GET із `page`, `pageSize`, `search`; результат `{ items, total }`, перевірка меж.
+2. **FluentValidation**: `SaveSensorRequestValidator` + `.AddEndpointFilter<SensorValidationFilter>()` на POST і PUT; помилки у `ValidationProblem` (400).
+3. **DomainException → 409**: `DomainConflictExceptionHandler` через `IExceptionHandler`. Наприклад, PUT для сенсора `Broken`, що переводить його назад у `New`, повертає `409 Conflict`.
+4. **Інтеграційні тести**: `tests/Api.Tests/SensorApiTests.cs` з WebApplicationFactory — POST/Location/GET, CRUD, 400, 409, пошук, OpenAPI/Scalar.
+
+### Архітектурні рішення
+
+- `Cli` і наявний код `Core` не переписані: фактичний `ISensorStore` у репозиторії синхронний. Новий додатковий інтерфейс `IAsyncSensorStore` у Core підтримує `Task`/`CancellationToken`; `SynchronizedSensorStore` обгортає `InMemorySensorStore`, використовує `lock` і повертає завершені Task для швидких операцій пам'яті (без штучного `Task.Run`). Обробники API викликають методи `...Async` через `await`.
+- `ISensorStore` реєструється в DI як Singleton, а обробники маршрутів отримують його параметром. Готово до заміни реалізації на EF Core/SQLite у наступній лабораторній.
+- `AddProblemDetails` + `UseExceptionHandler` не повертають stack trace у клієнт. `DomainException` окремо стає 409; невірні DTO — 400.
+- `SensorDto`/`SaveSensorRequest` із `src/Api/Contracts` захищають зовнішній контракт від змін внутрішньої моделі Sensor.
+
+### Автоматичні перевірки
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab10-check.ps1
+# Після запуску API в окремому терміналі:
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab10-smoke.ps1
+```
+
+Детальний план захисту: `docs/lab10-defense.md`. Матеріал для звіту: `docs/lab10-report.md`. Інтерактивні HTTP-запити: `src/Api/Api.http`.
+<!-- LAB10-END -->
+

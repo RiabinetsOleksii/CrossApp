@@ -511,3 +511,4 @@ $RECYCLE.BIN/
 /src/Cli/appsettings.*.local.json
 **/secrets.json
 CrossApp_Lab09_*.zip
+CrossApp_Lab*.zip

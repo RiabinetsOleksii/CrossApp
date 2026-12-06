@@ -1,0 +1,7 @@
+{
+  "controllerId": "ESP-DEMO",
+  "model": "DHT22",
+  "pingIntervalMs": 1000,
+  "location": null,
+  "status": "New"
+}

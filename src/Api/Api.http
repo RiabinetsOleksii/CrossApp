@@ -1,0 +1,76 @@
+@host = http://localhost:5080
+@id = S-REPLACE_AFTER_POST
+
+### 1. Health
+GET {{host}}/health
+
+### 2. OpenAPI (Development)
+GET {{host}}/openapi/v1.json
+
+### 3. GET paginated list (optional #1)
+GET {{host}}/api/sensors?page=1&pageSize=20&search=ESP
+
+### 4. POST a sensor: 201 Created + Location
+POST {{host}}/api/sensors
+Content-Type: application/json
+
+{
+  "controllerId": "ESP-DEMO",
+  "model": "DHT22",
+  "pingIntervalMs": 1000,
+  "location": null,
+  "status": "New"
+}
+
+### Copy id or Location from POST response into @id at the top.
+### 5. GET newly created sensor: 200
+GET {{host}}/api/sensors/{{id}}
+
+### 6. PUT valid update: 200
+PUT {{host}}/api/sensors/{{id}}
+Content-Type: application/json
+
+{
+  "controllerId": "ESP-DEMO",
+  "model": "DHT22",
+  "pingIntervalMs": 2000,
+  "location": "IoT Lab",
+  "status": "Active"
+}
+
+### 7. PUT invalid update: 400 ValidationProblem
+PUT {{host}}/api/sensors/{{id}}
+Content-Type: application/json
+
+{
+  "controllerId": "ESP-DEMO",
+  "model": "",
+  "pingIntervalMs": 0,
+  "location": "IoT Lab",
+  "status": "Active"
+}
+
+### 8. DELETE: 204
+DELETE {{host}}/api/sensors/{{id}}
+
+### 9. GET after DELETE: 404
+GET {{host}}/api/sensors/{{id}}
+
+### 10. POST invalid: 400 ValidationProblem
+POST {{host}}/api/sensors
+Content-Type: application/json
+
+{
+  "controllerId": "",
+  "model": "",
+  "pingIntervalMs": -10
+}
+
+### 11. POST wrong JSON type: 400
+POST {{host}}/api/sensors
+Content-Type: application/json
+
+{"controllerId":"ESP-01","model":"DHT22","pingIntervalMs":"abc"}
+
+### 12. For optional #3: create a Broken sensor with a location,
+### then PUT its status back to New (same id) -> 409 Conflict.
