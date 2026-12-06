@@ -27,7 +27,7 @@ public sealed class JsonSensorImporter : ISensorImporter, IStreamingSensorImport
         ct.ThrowIfCancellationRequested();
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
             FileShare.Read, 4096, useAsync: true);
-        var dtos = await JsonSerializer.DeserializeAsync<List<SensorStorageDto>>(
+        var dtos = await JsonSerializer.DeserializeAsync<List<SensorStorageDto>>(   //Програма очікує зчитування JSON, не блокуючи потік
             stream, Options, cancellationToken: ct)
             ?? throw new DomainException($"Файл {Path.GetFileName(path)} не містить списку сенсорів.");
 
@@ -35,7 +35,7 @@ public sealed class JsonSensorImporter : ISensorImporter, IStreamingSensorImport
         if (dtos.Count == 0) progress?.Report(100);
         for (int i = 0; i < dtos.Count; i++)
         {
-            ct.ThrowIfCancellationRequested();
+            ct.ThrowIfCancellationRequested();  //Перевіряємо, чи користувач не скасував операцію
             result.Add(ConvertRow(dtos[i], i + 1));
             progress?.Report((int)((i + 1L) * 100 / dtos.Count));
         }
@@ -49,7 +49,7 @@ public sealed class JsonSensorImporter : ISensorImporter, IStreamingSensorImport
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ct.ThrowIfCancellationRequested();
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
-            FileShare.Read, 4096, useAsync: true);
+            FileShare.Read, 4096, useAsync: true); //Файл відкривається для асинхронного читання
         int index = 0;
         await foreach (var dto in JsonSerializer.DeserializeAsyncEnumerable<SensorStorageDto>(
             stream, Options, cancellationToken: ct).WithCancellation(ct))
