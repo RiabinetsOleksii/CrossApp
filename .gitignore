@@ -512,3 +512,9 @@ $RECYCLE.BIN/
 **/secrets.json
 CrossApp_Lab09_*.zip
 CrossApp_Lab*.zip
+*.db
+*.db-shm
+*.db-wal
+/data/lab11-demo-id.txt
+/.lab11-backups/
+CrossApp_Lab11*.zip
