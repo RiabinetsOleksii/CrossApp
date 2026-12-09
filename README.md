@@ -668,36 +668,36 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab10-smoke.ps1
 
 
 <!-- LAB11-START -->
-## Р›Р°Р±РѕСЂР°С‚РѕСЂРЅР° в„–11 вЂ” EF Core + SQLite, РјС–РіСЂР°С†С–С—, Р·РІ'СЏР·РѕРє 1:N
+## Лабораторна №11 — EF Core + SQLite, міграції, зв'язок 1:N
 
-**РўРµРјР°:** РїРѕСЃС‚С–Р№РЅРµ СЃС…РѕРІРёС‰Рµ РґР»СЏ IoT-СЃРµРЅСЃРѕСЂС–РІ. `Core` РЅРµ Р·Р°Р»РµР¶РёС‚СЊ РІС–Рґ EF Core;
-`src/Infrastructure` РјС–СЃС‚РёС‚СЊ `AppDbContext`, `EfSensorStore`, РјРѕРґРµР»С– СЂСЏРґРєС–РІ Р‘Р” С– РјС–РіСЂР°С†С–С—.
-HTTP-РєРѕРЅС‚СЂР°РєС‚ Р»Р°Р±РѕСЂР°С‚РѕСЂРЅРѕС— в„–10 (`/api/sensors`, 5 CRUD-РјР°СЂС€СЂСѓС‚С–РІ, DTO, Scalar) РЅРµ Р·РјС–РЅРµРЅРѕ.
+**Тема:** постійне сховище для IoT-сенсорів. `Core` не залежить від EF Core;
+`src/Infrastructure` містить `AppDbContext`, `EfSensorStore`, моделі рядків БД і міграції.
+HTTP-контракт лабораторної №10 (`/api/sensors`, 5 CRUD-маршрутів, DTO, Scalar) не змінено.
 
-### Р’РёРјРѕРіРё
+### Вимоги
 
-- .NET SDK 10 (РґР»СЏ API/EF) С‚Р° SDK 8 (РїРѕРїРµСЂРµРґРЅС– Core.Tests). РЈР¶Рµ РїРѕС‚СЂС–Р±РЅС– РґР»СЏ Р›Р 10.
-- РџР°РєРµС‚Рё EF Core 10 С– SQLite Р·Р°РІР°РЅС‚Р°Р¶СѓСЋС‚СЊСЃСЏ С‡РµСЂРµР· `dotnet restore` Р· NuGet.
-- CLI `dotnet-ef` 10.x РІСЃС‚Р°РЅРѕРІР»СЋС”С‚СЊСЃСЏ С–РЅСЃС‚Р°Р»СЏС‚РѕСЂРѕРј (РїРѕС‚СЂС–Р±РЅРµ РїС–РґРєР»СЋС‡РµРЅРЅСЏ РґРѕ С–РЅС‚РµСЂРЅРµС‚Сѓ РїС–Рґ С‡Р°СЃ РїРµСЂС€РѕРіРѕ РІСЃС‚Р°РЅРѕРІР»РµРЅРЅСЏ).
-- РћРєСЂРµРјС– MySQL, PostgreSQL, SQL Server Р°Р±Рѕ SQLite Server **РЅРµ РїРѕС‚СЂС–Р±РЅС–**.
-- Р”Р»СЏ РїРµСЂРµРіР»СЏРґСѓ `data/app.db` РјРѕР¶РЅР° Р·Р° Р±Р°Р¶Р°РЅРЅСЏРј РІСЃС‚Р°РЅРѕРІРёС‚Рё [DB Browser for SQLite](https://sqlitebrowser.org/dl/) Р°Р±Рѕ SQLite Viewer РґР»СЏ VS Code.
+- .NET SDK 10 (для API/EF) та SDK 8 (попередні Core.Tests). Уже потрібні для ЛР10.
+- Пакети EF Core 10 і SQLite завантажуються через `dotnet restore` з NuGet.
+- CLI `dotnet-ef` 10.x встановлюється інсталятором (потрібне підключення до інтернету під час першого встановлення).
+- Окремі MySQL, PostgreSQL, SQL Server або SQLite Server **не потрібні**.
+- Для перегляду `data/app.db` можна за бажанням встановити [DB Browser for SQLite](https://sqlitebrowser.org/dl/) або SQLite Viewer для VS Code.
 
-### РЎС‚СЂСѓРєС‚СѓСЂР° С– Р‘Р”
+### Структура і БД
 
-- `src/Infrastructure/Persistence/SensorRow.cs` вЂ” С‚Р°Р±Р»РёС†СЏ `Sensors` (PK `Id`);
-- `src/Infrastructure/Persistence/SensorReadingRow.cs` вЂ” С‚Р°Р±Р»РёС†СЏ `SensorReadings` (PK `Id`, FK `SensorId`);
-- Р·РІ'СЏР·РѕРє **РѕРґРёРЅ SensorRow вЂ” Р±Р°РіР°С‚Рѕ SensorReadingRow**, `DeleteBehavior.Cascade`;
-- `src/Infrastructure/Persistence/AppDbContext.cs` вЂ” Fluent API: РєР»СЋС‡С–, РґРѕРІР¶РёРЅРё, РѕР±РѕРІ'СЏР·РєРѕРІС– РїРѕР»СЏ, FK, С–РЅРґРµРєСЃРё;
-- `src/Infrastructure/EfSensorStore.cs` вЂ” СЂРµР°Р»С–Р·Р°С†С–С— СЃС‚Р°СЂРѕРіРѕ `ISensorStore` С‚Р° `IAsyncSensorStore`, `AsNoTracking` РЅР° С‡РёС‚Р°РЅРЅС–, `SaveChanges/SaveChangesAsync` РЅР° Р·Р°РїРёСЃС–;
-- `src/Infrastructure/Migrations/` вЂ” РјС–РіСЂР°С†С–СЏ `InitialCreate` С‚Р° snapshot, СЏРєС– РіРµРЅРµСЂСѓС” С–РЅСЃС‚Р°Р»СЏС‚РѕСЂ С‡РµСЂРµР· РѕС„С–С†С–Р№РЅРёР№ `dotnet ef`;
-- `ConnectionStrings:AppDb = "Data Source=data/app.db"` Сѓ `src/Api/appsettings.json`;
-- С„С–Р·РёС‡РЅРёР№ С„Р°Р№Р» вЂ” `<РєРѕСЂС–РЅСЊ СЂРµРїРѕР·РёС‚РѕСЂС–СЋ>/data/app.db`, Сѓ `.gitignore`.
+- `src/Infrastructure/Persistence/SensorRow.cs` — таблиця `Sensors` (PK `Id`);
+- `src/Infrastructure/Persistence/SensorReadingRow.cs` — таблиця `SensorReadings` (PK `Id`, FK `SensorId`);
+- зв'язок **один SensorRow — багато SensorReadingRow**, `DeleteBehavior.Cascade`;
+- `src/Infrastructure/Persistence/AppDbContext.cs` — Fluent API: ключі, довжини, обов'язкові поля, FK, індекси;
+- `src/Infrastructure/EfSensorStore.cs` — реалізації старого `ISensorStore` та `IAsyncSensorStore`, `AsNoTracking` на читанні, `SaveChanges/SaveChangesAsync` на записі;
+- `src/Infrastructure/Migrations/` — міграція `InitialCreate` та snapshot, які генерує інсталятор через офіційний `dotnet ef`;
+- `ConnectionStrings:AppDb = "Data Source=data/app.db"` у `src/Api/appsettings.json`;
+- фізичний файл — `<корінь репозиторію>/data/app.db`, у `.gitignore`.
 
-> РўР°Р±Р»РёС†СЏ `SensorReadings` вЂ” РѕРєСЂРµРјР° persistence-РјРѕРґРµР»СЊ РґР»СЏ РґРµРјРѕРЅСЃС‚СЂР°С†С–С— 1:N. Р›Р 11 РЅРµ РґРѕРґР°С” РЅРѕРІРёС… HTTP-РјР°СЂС€СЂСѓС‚С–РІ РґР»СЏ РїРѕРєР°Р·РЅРёРєС–РІ: С†Рµ Р·Р±РµСЂРµР¶Рµ РєРѕРЅС‚СЂР°РєС‚ Р›Р 10. Р—РІ'СЏР·РѕРє С– РєР°СЃРєР°РґРЅРµ РІРёРґР°Р»РµРЅРЅСЏ РїРµСЂРµРІС–СЂСЏС” С–РЅС‚РµРіСЂР°С†С–Р№РЅРёР№ С‚РµСЃС‚ `OneSensor_ManyReadings_AndCascadeDelete`.
+> Таблиця `SensorReadings` — окрема persistence-модель для демонстрації 1:N. ЛР11 не додає нових HTTP-маршрутів для показників: це збереже контракт ЛР10. Зв'язок і каскадне видалення перевіряє інтеграційний тест `OneSensor_ManyReadings_AndCascadeDelete`.
 
-### РњС–РіСЂР°С†С–С—
+### Міграції
 
-РљРѕРјР°РЅРґРё Р· РєРѕСЂРµРЅСЏ CrossApp:
+Команди з кореня CrossApp:
 
 ```powershell
 dotnet ef --version
@@ -705,15 +705,15 @@ dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
 dotnet ef database update --project src/Infrastructure --startup-project src/Api --context AppDbContext
 ```
 
-РЇРєС‰Рѕ РјС–РіСЂР°С†С–СЏ С‰Рµ РЅРµ СЃС‚РІРѕСЂРµРЅР° (Р·Р°Р·РІРёС‡Р°Р№ С†Рµ Р°РІС‚РѕРјР°С‚РёС‡РЅРѕ СЂРѕР±РёС‚СЊ С–РЅСЃС‚Р°Р»СЏС‚РѕСЂ):
+Якщо міграція ще не створена (зазвичай це автоматично робить інсталятор):
 
 ```powershell
 dotnet ef migrations add InitialCreate --project src/Infrastructure --startup-project src/Api --context AppDbContext --output-dir Migrations
 ```
 
-**РќРµ РІРёРєРѕСЂРёСЃС‚РѕРІСѓР№ `EnsureCreated` РґР»СЏ РѕСЃРЅРѕРІРЅРѕС— Р‘Р”**: РјС–РіСЂР°С†С–С— РґРѕР·РІРѕР»СЏСЋС‚СЊ РѕРЅРѕРІР»СЋРІР°С‚Рё СЃС…РµРјСѓ Р±РµР· РІС‚СЂР°С‚Рё Р·Р°РїРёСЃС–РІ. `__EFMigrationsHistory` С„С–РєСЃСѓС” Р·Р°СЃС‚РѕСЃРѕРІР°РЅС– РјС–РіСЂР°С†С–С—. Р—РіРµРЅРµСЂРѕРІР°РЅС– `.cs` РјС–РіСЂР°С†С–С— СЃР»С–Рґ РєРѕРјС–С‚РёС‚Рё, `app.db` вЂ” РЅС–.
+**Не використовуй `EnsureCreated` для основної БД**: міграції дозволяють оновлювати схему без втрати записів. `__EFMigrationsHistory` фіксує застосовані міграції. Згенеровані `.cs` міграції слід комітити, `app.db` — ні.
 
-### Р—Р°РїСѓСЃРє С– РїРµСЂРµРІС–СЂРєР°
+### Запуск і перевірка
 
 ```powershell
 cd C:\Users\rabin\CrossApp
@@ -723,29 +723,29 @@ dotnet run --project src/Api/Api.csproj --launch-profile http
 
 Scalar: `http://localhost:5080/scalar/v1`.
 
-Р’ С–РЅС€РѕРјСѓ С‚РµСЂРјС–РЅР°Р»С– РІРёРєРѕРЅР°Р№ РїРµСЂРµРІС–СЂРєСѓ **Р·Р±РµСЂРµР¶РµРЅРЅСЏ РїС–СЃР»СЏ РїРµСЂРµР·Р°РїСѓСЃРєСѓ**:
+В іншому терміналі виконай перевірку **збереження після перезапуску**:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab11-demo-create.ps1
-# РЈ С‚РµСЂРјС–РЅР°Р»С– С–Р· СЃРµСЂРІРµСЂРѕРј Ctrl+C; Р·Р°РїСѓСЃС‚Рё API Р·РЅРѕРІСѓ
+# У терміналі із сервером Ctrl+C; запусти API знову
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\lab11-demo-verify.ps1
 ```
 
-РўРµСЃС‚Рё: С–СЃРЅСѓСЋС‡С– 30 Core + 9 API, Р° С‚Р°РєРѕР¶ 3 РЅРѕРІС– С‚РµСЃС‚Рё Infrastructure (СЃРёРЅС…СЂРѕРЅРЅРёР№ CRUD, Р°СЃРёРЅС…СЂРѕРЅРЅРµ РѕРЅРѕРІР»РµРЅРЅСЏ, 1:N С–Р· РєР°СЃРєР°РґРѕРј). РћСЃС‚Р°С‚РѕС‡РЅС– СЂРµР·СѓР»СЊС‚Р°С‚Рё РїРѕС‚СЂС–Р±РЅРѕ РїРµСЂРµРІС–СЂРёС‚Рё Р»РѕРєР°Р»СЊРЅРѕ РєРѕРјР°РЅРґРѕСЋ РІРёС‰Рµ.
+Тести: існуючі 30 Core + 9 API, а також 3 нові тести Infrastructure (синхронний CRUD, асинхронне оновлення, 1:N із каскадом). Остаточні результати потрібно перевірити локально командою вище.
 
-### РЎРєРёРґР°РЅРЅСЏ Р»РѕРєР°Р»СЊРЅРѕС— Р±Р°Р·Рё (РІРёРґР°Р»СЏС” РґР°РЅС–!)
+### Скидання локальної бази (видаляє дані!)
 
-Р—СѓРїРёРЅРё API, Р·СЂРѕР±Рё СЂРµР·РµСЂРІРЅСѓ РєРѕРїС–СЋ `data/app.db`, Р»РёС€Рµ РїРѕС‚С–Рј:
+Зупини API, зроби резервну копію `data/app.db`, лише потім:
 
 ```powershell
 Remove-Item .\data\app.db, .\data\app.db-wal, .\data\app.db-shm -ErrorAction SilentlyContinue
 dotnet ef database update --project src/Infrastructure --startup-project src/Api --context AppDbContext
 ```
 
-### РћСЃРЅРѕРІРЅС– С„Р°Р№Р»Рё РґР»СЏ Р·Р°С…РёСЃС‚Сѓ
+### Основні файли для захисту
 
 `src/Core/Core.csproj`, `src/Infrastructure/Infrastructure.csproj`, `src/Infrastructure/Persistence/AppDbContext.cs`, `src/Infrastructure/Migrations/*_InitialCreate.cs`, `src/Infrastructure/EfSensorStore.cs`, `src/Api/Program.cs`, `tests/Infrastructure.Tests/EfSensorStoreTests.cs`.
 
-Р”РѕРґР°С‚РєРѕРІС– С–РЅСЃС‚СЂСѓРєС†С–С—: `docs/lab11-defense.md` С– `docs/lab11-verification.md`.
+Додаткові інструкції: `docs/lab11-defense.md` і `docs/lab11-verification.md`.
 <!-- LAB11-END -->
 
