@@ -518,3 +518,6 @@ CrossApp_Lab*.zip
 /data/lab11-demo-id.txt
 /.lab11-backups/
 CrossApp_Lab11*.zip
+/.lab12-backups/
+/lab12-package/
+CrossApp_Lab12*.zip

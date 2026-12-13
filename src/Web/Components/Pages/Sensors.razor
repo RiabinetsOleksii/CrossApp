@@ -1,0 +1,80 @@
+@page "/"
+@page "/sensors"
+@implements IDisposable
+@inject SensorsApiClient Api
+<PageTitle>Сенсори — CrossApp</PageTitle>
+<div class="heading"><div><div class="eyebrow">ПАНЕЛЬ МОНІТОРИНГУ</div><h1>Сенсори</h1><p>Керуйте пристроями через HTTP API та SQLite.</p></div><a class="btn primary" href="/sensors/new">+ Додати сенсор</a></div>
+<section class="panel">
+    <div class="toolbar">
+        <label class="search">Пошук<input placeholder="ID, модель, контролер, локація" maxlength="200" @bind="search" @bind:event="oninput" /></label>
+        <label>Сортування<select @bind="sortBy"><option value="id">ID</option><option value="model">Модель</option><option value="controllerId">Контролер</option><option value="pingIntervalMs">Інтервал</option><option value="location">Локація</option><option value="status">Статус</option></select></label>
+        <label>Порядок<select @bind="direction"><option value="asc">За зростанням</option><option value="desc">За спаданням</option></select></label>
+        <button class="btn" @onclick="ApplyAsync" disabled="@deleting">Застосувати</button>
+    </div>
+    @if (error is not null) { <div class="alert" role="alert">@error <button class="btn" @onclick="ReloadAsync" disabled="@deleting">Повторити</button></div> }
+    @if (loading) { <p role="status" class="empty">Завантаження…</p> }
+    else if (error is null && items.Count == 0) { <p class="empty">@(string.IsNullOrWhiteSpace(appliedSearch) ? "Записів ще немає." : "За цим пошуком нічого не знайдено.")</p> }
+    else if (items.Count > 0)
+    {
+        <div class="table-wrap"><table><thead><tr><th>ID</th><th>Контролер</th><th>Модель</th><th>Інтервал, мс</th><th>Локація</th><th>Статус</th><th>Дії</th></tr></thead><tbody>
+        @foreach (var item in items)
+        {
+            <tr @key="item.Id"><td class="mono">@item.Id</td><td>@item.ControllerId</td><td><strong>@item.Model</strong></td><td>@item.PingIntervalMs</td><td>@(item.Location ?? "—")</td><td><span class="badge @item.Status.ToString().ToLowerInvariant()">@item.Status</span></td><td class="actions"><a class="btn" href="@($"/sensors/{Uri.EscapeDataString(item.Id)}")">Редагувати</a><button class="btn danger" disabled="@deleting" @onclick="() => pendingDelete = item">Видалити</button></td></tr>
+        }
+        </tbody></table></div>
+    }
+    @if (pendingDelete is not null)
+    {
+        <div class="confirm" role="alert"><strong>Видалити @pendingDelete.Model (@pendingDelete.Id)?</strong><p>Дію не можна скасувати. Пов'язані вимірювання теж буде видалено.</p><button class="btn danger" disabled="@deleting" @onclick="DeleteAsync">Підтвердити</button> <button class="btn" disabled="@deleting" @onclick="() => pendingDelete = null">Скасувати</button></div>
+    }
+    <div class="pagination"><span>Усього: @total · Сторінка @(page)</span><div><button class="btn" disabled="@(page <= 1 || loading || deleting)" @onclick="PreviousAsync">← Назад</button> <button class="btn" disabled="@((long)page * PageSize >= total || loading || deleting)" @onclick="NextAsync">Далі →</button></div></div>
+</section>
+@code {
+    private const int PageSize = 20;
+    private IReadOnlyList<SensorDto> items = [];
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? load;
+    private string search = "", sortBy = "id", direction = "asc";
+    private string appliedSearch = "", appliedSort = "id", appliedDirection = "asc";
+    private int page = 1, total;
+    private bool loading = true, deleting, disposed;
+    private string? error;
+    private SensorDto? pendingDelete;
+    protected override Task OnInitializedAsync() => ReloadAsync();
+    private Task ApplyAsync() { appliedSearch = search; appliedSort = sortBy; appliedDirection = direction; page = 1; pendingDelete = null; return ReloadAsync(); }
+    private Task PreviousAsync() { page--; return ReloadAsync(); }
+    private Task NextAsync() { page++; return ReloadAsync(); }
+    private async Task ReloadAsync()
+    {
+        if (disposed) return;
+        load?.Cancel();
+        using var current = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        load = current; loading = true; error = null; pendingDelete = null;
+        try
+        {
+            var result = await Api.ListAsync(page, PageSize, appliedSearch, appliedSort, appliedDirection, current.Token);
+            if (disposed || current.IsCancellationRequested) return;
+            if (!result.Ok || result.Value is null) { error = result.Message; items = []; total = 0; return; }
+            items = result.Value.Items; total = result.Value.Total;
+            if (items.Count == 0 && page > 1) { page = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize)); await ReloadAsync(); }
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        finally { if (ReferenceEquals(load, current)) { load = null; loading = false; } }
+    }
+    private async Task DeleteAsync()
+    {
+        if (pendingDelete is null || deleting || disposed) return;
+        var id = pendingDelete.Id; deleting = true; error = null;
+        try
+        {
+            var result = await Api.DeleteAsync(id, lifetime.Token);
+            if (disposed) return;
+            pendingDelete = null;
+            if (result.Ok) await ReloadAsync();
+            else { error = result.Message; }
+        }
+        catch (OperationCanceledException) when (disposed) { }
+        finally { deleting = false; }
+    }
+    public void Dispose() { disposed = true; lifetime.Cancel(); lifetime.Dispose(); }
+}

@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Api.Contracts;
+using CrossApp.Contracts;
 using Api.Endpoints;
 using Api.Filters;
 using Api.Infrastructure;
@@ -30,11 +31,18 @@ builder.Services.AddScoped<ISensorStore>(sp => sp.GetRequiredService<EfSensorSto
 builder.Services.AddScoped<IAsyncSensorStore>(sp => sp.GetRequiredService<EfSensorStore>());
 builder.Services.AddSingleton<IValidator<SaveSensorRequest>, SaveSensorRequestValidator>();
 
+// Lab12: exact configured browser origin; Interactive Server itself uses server-to-server HTTP.
+var webOrigin = builder.Configuration["Cors:WebOrigin"]
+    ?? throw new InvalidOperationException("Cors:WebOrigin is missing.");
+builder.Services.AddCors(options => options.AddPolicy("web", policy =>
+    policy.WithOrigins(webOrigin.TrimEnd('/')).AllowAnyHeader().AllowAnyMethod()));
+
 var app = builder.Build();
 
 // Schema changes are applied via dotnet ef database update, not EnsureCreated.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors("web");
 
 if (app.Environment.IsDevelopment())
 {

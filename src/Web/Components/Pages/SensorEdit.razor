@@ -1,0 +1,92 @@
+@page "/sensors/new"
+@page "/sensors/{Id}"
+@implements IDisposable
+@inject SensorsApiClient Api
+@inject NavigationManager Navigation
+<PageTitle>@(Id is null ? "Новий сенсор" : "Редагування сенсора") — CrossApp</PageTitle>
+<a class="back" href="/sensors">← До списку сенсорів</a>
+<div class="heading"><div><div class="eyebrow">КОНФІГУРАЦІЯ ПРИСТРОЮ</div><h1>@(Id is null ? "Новий сенсор" : "Редагування сенсора")</h1><p>@(Id ?? "ID генерується сервером після збереження.")</p></div></div>
+@if (loading) { <p role="status">Завантаження…</p> }
+@if (error is not null) { <div class="alert" role="alert">@error</div> }
+@if (context is not null && form is not null)
+{
+    <section class="panel form-panel">
+        <EditForm @key="context" EditContext="context" OnSubmit="SaveAsync" FormName="sensor-edit">
+            <DataAnnotationsValidator />
+            <fieldset disabled="@saving">
+                <div class="form-grid">
+                    <label>Контролер <InputText @bind-Value="form.ControllerId" /><ValidationMessage For="@(() => form.ControllerId)" /></label>
+                    <label>Модель <InputText @bind-Value="form.Model" /><ValidationMessage For="@(() => form.Model)" /></label>
+                    <label>Інтервал опитування, мс <InputNumber @bind-Value="form.PingIntervalMs" /><ValidationMessage For="@(() => form.PingIntervalMs)" /></label>
+                    <label>Статус <InputSelect @bind-Value="form.Status"><option value="New">New</option><option value="Active">Active</option><option value="Maintenance">Maintenance</option><option value="Broken">Broken</option></InputSelect><ValidationMessage For="@(() => form.Status)" /></label>
+                    <label class="wide">Локація <InputText @bind-Value="form.Location" /><ValidationMessage For="@(() => form.Location)" /><small>Для статусу, відмінного від New, сервер вимагає локацію.</small></label>
+                </div>
+                <ValidationSummary />
+                <div class="actions"><button class="btn primary" type="submit">@(saving ? "Збереження…" : "Зберегти")</button><a class="btn" href="/sensors">Скасувати</a></div>
+            </fieldset>
+        </EditForm>
+    </section>
+}
+else if (!loading) { <a class="btn" href="/sensors">Повернутися до списку</a> <button class="btn" @onclick="ReloadAsync">Повторити</button> }
+@code {
+    [Parameter] public string? Id { get; set; }
+    private SensorForm? form;
+    private EditContext? context;
+    private ValidationMessageStore? serverErrors;
+    private CancellationTokenSource? operation;
+    private bool loading, saving, disposed;
+    private string? error;
+    protected override Task OnParametersSetAsync() => ReloadAsync();
+    private async Task ReloadAsync()
+    {
+        operation?.Cancel(); operation?.Dispose();
+        var current = new CancellationTokenSource(); operation = current;
+        var token = current.Token;
+        context = null; form = null; serverErrors = null; error = null; saving = false; loading = true;
+        var id = Id;
+        try
+        {
+            SensorForm? next;
+            if (id is null) next = new SensorForm();
+            else
+            {
+                var result = await Api.FindAsync(id, token);
+                if (disposed || token.IsCancellationRequested) return;
+                if (!result.Ok || result.Value is null) { error = result.Message; return; }
+                next = SensorForm.FromDto(result.Value);
+            }
+            form = next; context = new EditContext(form); serverErrors = new ValidationMessageStore(context);
+            var edit = context; var messages = serverErrors;
+            edit.OnFieldChanged += (_, args) => { messages.Clear(args.FieldIdentifier); edit.NotifyValidationStateChanged(); };
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { if (ReferenceEquals(operation, current)) loading = false; }
+    }
+    private async Task SaveAsync(EditContext edit)
+    {
+        if (saving || disposed || context != edit || form is null || serverErrors is null || operation is null) return;
+        serverErrors.Clear(); error = null; edit.NotifyValidationStateChanged();
+        if (!edit.Validate()) return;
+        saving = true;
+        var token = operation.Token; var id = Id; var request = form.ToRequest();
+        try
+        {
+            var result = id is null ? await Api.CreateAsync(request, token) : await Api.UpdateAsync(id, request, token);
+            if (disposed || token.IsCancellationRequested || context != edit) return;
+            if (result.Ok) { Navigation.NavigateTo("/sensors"); return; }
+            error = result.Message;
+            if (result.Errors is not null)
+            {
+                foreach (var pair in result.Errors)
+                {
+                    var name = typeof(SensorForm).GetProperties().FirstOrDefault(x => string.Equals(x.Name, pair.Key, StringComparison.OrdinalIgnoreCase))?.Name ?? "";
+                    serverErrors.Add(new FieldIdentifier(form, name), pair.Value);
+                }
+                edit.NotifyValidationStateChanged();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally { if (context == edit) saving = false; }
+    }
+    public void Dispose() { disposed = true; operation?.Cancel(); operation?.Dispose(); }
+}

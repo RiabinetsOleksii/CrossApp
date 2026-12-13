@@ -1,4 +1,4 @@
-using Core.Domain;
+using CrossApp.Contracts;
 using FluentValidation;
 
 namespace Api.Contracts;
@@ -27,6 +27,6 @@ public sealed class SaveSensorRequestValidator : AbstractValidator<SaveSensorReq
 
         RuleFor(x => x.Location)
             .NotEmpty().WithMessage("Для активного, ремонтного або зламаного сенсора потрібна локація.")
-            .When(x => x.Status != SensorStatus.New);
+            .When(x => x.Status != SensorState.New);
     }
 }
